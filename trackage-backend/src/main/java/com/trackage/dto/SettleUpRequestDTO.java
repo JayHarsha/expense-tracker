@@ -1,6 +1,7 @@
 package com.trackage.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
@@ -21,6 +22,7 @@ public class SettleUpRequestDTO {
     private Long receiverId;
     @NotNull
     @DecimalMin("0.01")
+    @Digits(integer = 10, fraction = 2)
     private BigDecimal amount;
     private LocalDate date; // optional
 }

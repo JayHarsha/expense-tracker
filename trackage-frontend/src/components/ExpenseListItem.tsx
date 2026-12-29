@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatExpenseDate } from '../lib/formatExpenseDate';
+import { isRepaymentCategory, repaymentTitle } from '../lib/repayment';
 import type { Expense } from '../types';
 import { Avatar } from './Avatar';
 
@@ -8,6 +9,9 @@ export function ExpenseListItem({ expense, currentUserId }: { expense: Expense; 
   const youPaid = expense.paidByUserId === currentUserId;
   const net = youPaid ? expense.amount - yourSplit : -yourSplit;
   const others = expense.splits.filter((s) => s.userId !== expense.paidByUserId);
+  const isRepayment = isRepaymentCategory(expense.categoryName);
+  // Settlements get an auto-generated "Settlement: …" description; only show ones a person typed.
+  const repaymentNote = expense.description?.startsWith('Settlement:') ? null : expense.description;
 
   return (
     <Link
@@ -22,13 +26,23 @@ export function ExpenseListItem({ expense, currentUserId }: { expense: Expense; 
           {expense.categoryIcon ?? '📄'}
         </span>
         <div className="min-w-0">
-          <p className="truncate font-medium">{expense.description || expense.categoryName || 'Expense'}</p>
+          <p className="truncate font-medium">
+            {isRepayment
+              ? repaymentTitle(expense, currentUserId)
+              : expense.description || expense.categoryName || 'Expense'}
+          </p>
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
             {formatExpenseDate(expense.date, expense.createdAt)}
           </p>
           <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-medium text-slate-700 dark:text-slate-300">{expense.paidByName}</span> paid for{' '}
-            {others.length} {others.length === 1 ? 'person' : 'people'}
+            {isRepayment ? (
+              repaymentNote || 'Repayment'
+            ) : (
+              <>
+                <span className="font-medium text-slate-700 dark:text-slate-300">{expense.paidByName}</span> paid for{' '}
+                {others.length} {others.length === 1 ? 'person' : 'people'}
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -41,8 +55,10 @@ export function ExpenseListItem({ expense, currentUserId }: { expense: Expense; 
           </div>
         )}
         <div className="text-right">
-          <p className="font-semibold text-amber-600 dark:text-amber-400">${expense.amount.toFixed(2)}</p>
-          {net !== 0 && (
+          <p className={`font-semibold ${isRepayment ? 'text-slate-600 dark:text-slate-300' : 'text-amber-600 dark:text-amber-400'}`}>
+            ${expense.amount.toFixed(2)}
+          </p>
+          {!isRepayment && net !== 0 && (
             <p className={`text-xs font-medium ${net > 0 ? 'text-brand-600 dark:text-brand-400' : 'text-rose-600 dark:text-rose-400'}`}>
               {net > 0 ? '+' : ''}
               {net.toFixed(2)}

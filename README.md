@@ -11,7 +11,7 @@ A full-stack expense tracking app with group expense splitting, JWT authenticati
 - Signup/login with email OTP verification and password reset
 - Expense groups with members
 - Expense entries with categories
-- Balance/settlement calculation between group members
+- Balance/settlement calculation between group members, with full or partial settle-up
 - Transaction history
 
 ## Project structure

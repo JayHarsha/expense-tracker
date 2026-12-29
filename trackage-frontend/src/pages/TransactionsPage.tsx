@@ -5,6 +5,7 @@ import { useExpenses } from '../api/expenses';
 import { useGroupDetail } from '../api/groups';
 import { ExpenseListItem } from '../components/ExpenseListItem';
 import { useAuth } from '../context/AuthContext';
+import { totalExpenses } from '../lib/repayment';
 import type { Expense } from '../types';
 
 const MONTH_NAMES = [
@@ -65,7 +66,7 @@ export function TransactionsPage() {
     });
   }, [expenses, search, categoryId, fromDate, toDate, memberId]);
 
-  const total = filtered.reduce((sum, e) => sum + e.amount, 0);
+  const totals = useMemo(() => totalExpenses(filtered), [filtered]);
   const monthGroups = useMemo(() => groupByMonth(filtered), [filtered]);
 
   if (!group || !user) {
@@ -151,17 +152,27 @@ export function TransactionsPage() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between rounded-lg bg-slate-100 px-4 py-3 dark:bg-slate-800">
-        <span className="text-sm text-slate-600 dark:text-slate-300">
-          {filtered.length} expense{filtered.length === 1 ? '' : 's'}
-        </span>
-        <span className="font-semibold text-amber-600 dark:text-amber-400">${total.toFixed(2)}</span>
+      <div className="space-y-1 rounded-lg bg-slate-100 px-4 py-3 dark:bg-slate-800">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-slate-600 dark:text-slate-300">
+            {totals.expenseCount} expense{totals.expenseCount === 1 ? '' : 's'}
+          </span>
+          <span className="font-semibold text-amber-600 dark:text-amber-400">${totals.spent.toFixed(2)}</span>
+        </div>
+        {totals.repaymentCount > 0 && (
+          <div className="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+            <span>
+              {totals.repaymentCount} repayment{totals.repaymentCount === 1 ? '' : 's'} (not counted as spending)
+            </span>
+            <span>${totals.repaid.toFixed(2)}</span>
+          </div>
+        )}
       </div>
 
       <div className="space-y-6">
         {monthGroups.length === 0 && <p className="text-sm text-slate-500">No transactions match these filters.</p>}
         {monthGroups.map(([yearMonth, items]) => {
-          const monthTotal = items.reduce((sum, e) => sum + e.amount, 0);
+          const monthTotal = totalExpenses(items).spent;
           return (
             <div key={yearMonth} className="space-y-2">
               <div className="flex items-center justify-between">

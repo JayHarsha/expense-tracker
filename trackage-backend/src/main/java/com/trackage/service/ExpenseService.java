@@ -101,6 +101,17 @@ public class ExpenseService {
     @Transactional
     public ExpenseResponseDTO recordSettlement(SettleUpRequestDTO req, Long requesterId) {
         groupService.assertMember(req.getGroupId(), requesterId);
+        if (req.getPayerId().equals(req.getReceiverId())) {
+            throw new IllegalArgumentException("Payer and receiver must be different people");
+        }
+        // Partial amounts are fine, but paying more than is owed would flip the debt around.
+        Balance payerBalance = balanceService.getOrCreateLocked(req.getGroupId(), req.getPayerId());
+        Balance receiverBalance = balanceService.getOrCreateLocked(req.getGroupId(), req.getReceiverId());
+        BigDecimal maxAmount = payerBalance.getBalance().negate().min(receiverBalance.getBalance()).max(BigDecimal.ZERO);
+        if (req.getAmount().compareTo(maxAmount) > 0) {
+            throw new IllegalArgumentException("Amount can't be more than the " + maxAmount.setScale(2) + " owed");
+        }
+
         // Settlement is an expense paid by payer, fully split to receiver
         Category repayCat = categoryRepository.findByGroup_IdAndNameIgnoreCase(req.getGroupId(), REPAYMENT)
                 .orElseGet(() -> {
@@ -112,7 +123,7 @@ public class ExpenseService {
                 .groupId(req.getGroupId())
                 .paidByUserId(req.getPayerId())
                 .amount(req.getAmount())
-                .description("Settlement: " + req.getPayerId() + " -> " + req.getReceiverId())
+                .description("Settlement: " + payerBalance.getUser().getName() + " -> " + receiverBalance.getUser().getName())
                 .categoryId(repayCat.getId())
                 .date(req.getDate() != null ? req.getDate() : LocalDate.now())
                 .splits(List.of(ExpenseRequestDTO.Split.builder().userId(req.getReceiverId()).amount(req.getAmount()).build()))

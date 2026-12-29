@@ -10,6 +10,7 @@ import { GroupSpendingSummary } from '../components/GroupSpendingSummary';
 import { InviteShareBox } from '../components/InviteShareBox';
 import { SettlementSuggestionCard } from '../components/SettlementSuggestionCard';
 import { useAuth } from '../context/AuthContext';
+import { totalExpenses } from '../lib/repayment';
 
 const RECENT_COUNT = 4;
 
@@ -19,7 +20,6 @@ export function GroupDetailPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [recordingKey, setRecordingKey] = useState<string | null>(null);
   const [newMemberName, setNewMemberName] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
@@ -48,15 +48,8 @@ export function GroupDetailPage() {
     toName: string,
     amount: number,
   ) => {
-    if (!confirm(`Mark ${fromName} as having paid ${toName} $${amount.toFixed(2)}?`)) return;
-    const key = `${fromUserId}-${toUserId}`;
-    setRecordingKey(key);
-    try {
-      const expense = await recordSettlement.mutateAsync({ groupId, payerId: fromUserId, receiverId: toUserId, amount });
-      setLastSettlement({ expenseId: expense.id, fromName, toName, amount });
-    } finally {
-      setRecordingKey(null);
-    }
+    const expense = await recordSettlement.mutateAsync({ groupId, payerId: fromUserId, receiverId: toUserId, amount });
+    setLastSettlement({ expenseId: expense.id, fromName, toName, amount });
   };
 
   const onUndoSettlement = async () => {
@@ -86,8 +79,8 @@ export function GroupDetailPage() {
   };
 
   const recentExpenses = expenses?.slice(0, RECENT_COUNT) ?? [];
-  const totalCount = expenses?.length ?? 0;
-  const totalSpent = expenses?.reduce((sum, e) => sum + e.amount, 0) ?? 0;
+  const transactionCount = expenses?.length ?? 0;
+  const totals = totalExpenses(expenses ?? []);
 
   return (
     <div className="space-y-6">
@@ -211,7 +204,7 @@ export function GroupDetailPage() {
         {recentExpenses.map((expense) => (
           <ExpenseListItem key={expense.id} expense={expense} currentUserId={user.id} />
         ))}
-        {totalCount > RECENT_COUNT && (
+        {transactionCount > RECENT_COUNT && (
           <Link
             to={`/groups/${groupId}/transactions`}
             className="block rounded-lg border border-slate-200 py-2 text-center text-sm font-medium text-brand-700 hover:bg-slate-50 dark:border-slate-800 dark:text-brand-400 dark:hover:bg-slate-800"
@@ -226,9 +219,8 @@ export function GroupDetailPage() {
         {lastSettlement && (
           <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Marked <span className="font-medium">{lastSettlement.fromName}</span> →{' '}
-              <span className="font-medium">{lastSettlement.toName}</span> (${lastSettlement.amount.toFixed(2)}) as
-              settled.
+              Recorded: <span className="font-medium">{lastSettlement.fromName}</span> paid{' '}
+              <span className="font-medium">{lastSettlement.toName}</span> ${lastSettlement.amount.toFixed(2)}.
             </p>
             <button
               onClick={onUndoSettlement}
@@ -244,8 +236,7 @@ export function GroupDetailPage() {
           <SettlementSuggestionCard
             key={`${s.fromUserId}-${s.toUserId}`}
             suggestion={s}
-            recording={recordingKey === `${s.fromUserId}-${s.toUserId}`}
-            onRecord={() => onRecordSettlement(s.fromUserId, s.toUserId, s.fromUserName, s.toUserName, s.amount)}
+            onRecord={(amount) => onRecordSettlement(s.fromUserId, s.toUserId, s.fromUserName, s.toUserName, amount)}
           />
         ))}
       </div>
@@ -255,9 +246,9 @@ export function GroupDetailPage() {
         className="flex items-center justify-between rounded-lg bg-slate-100 px-4 py-3 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700"
       >
         <span className="text-sm text-slate-600 dark:text-slate-300">
-          Total spent · {totalCount} expense{totalCount === 1 ? '' : 's'}
+          Total spent · {totals.expenseCount} expense{totals.expenseCount === 1 ? '' : 's'}
         </span>
-        <span className="font-semibold text-amber-600 dark:text-amber-400">${totalSpent.toFixed(2)}</span>
+        <span className="font-semibold text-amber-600 dark:text-amber-400">${totals.spent.toFixed(2)}</span>
       </Link>
     </div>
   );

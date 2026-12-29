@@ -8,6 +8,7 @@ import { CategoryPicker } from '../components/CategoryPicker';
 import { SplitEditor } from '../components/SplitEditor';
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../lib/apiClient';
+import { isRepaymentCategory } from '../lib/repayment';
 import type { ExpenseSplitInput } from '../types';
 
 export function ExpenseFormPage() {
@@ -66,6 +67,11 @@ export function ExpenseFormPage() {
   }, [existing]);
 
   const totalAmount = Number(amount) || 0;
+
+  // Repayments are recorded with "Mark settled"; only offer the category when editing one.
+  const selectableCategories = (categories ?? []).filter(
+    (c) => !isRepaymentCategory(c.name) || c.id === existing?.categoryId,
+  );
 
   if (!group || !user || (isEditing && !existing)) {
     return <p className="text-sm text-slate-500">Loading…</p>;
@@ -145,7 +151,7 @@ export function ExpenseFormPage() {
 
         <div>
           <label className="mb-1 block text-sm font-medium">Category</label>
-          <CategoryPicker groupId={groupId} categories={categories ?? []} value={categoryId} onChange={setCategoryId} />
+          <CategoryPicker groupId={groupId} categories={selectableCategories} value={categoryId} onChange={setCategoryId} />
         </div>
 
         <div>
